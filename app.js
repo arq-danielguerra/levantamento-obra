@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const wall = () => ({ len: '', thick: '', height: '', reflex: false });
 const newRoom = k => ({ id: uid(), name: 'Cômodo ' + k, height: '', walls: [wall(), wall(), wall(), wall()], diags: [{ a: 0, b: 2, len: '' }, { a: 1, b: 3, len: '' }], openings: [], link: null, photos: [] });
 const fresh = () => ({ name: 'Minha obra', floors: [{ name: 'Térreo', rooms: [newRoom(1)] }] });
-let P = fresh(), fi = 0, ri = 0, tab = 'desenho', db = null, sel = 0, strokes = [], strokesFor = '', editing = null, before = null, dl = null;
+let P = fresh(), fi = 0, ri = 0, tab = 'desenho', db = null, sel = 0, strokes = [], strokesFor = '', editing = null, before = null, view = { x: 0, y: 0, k: 1 }, maxZoom = 1, dl = null;
 const mem = {};
 const floor = () => P.floors[fi], room = () => floor().rooms[ri];
 
@@ -114,6 +114,7 @@ function viewEdit() {
   return `<div class="card"><h2>Redesenhe o trecho vermelho</h2><p>Saia de uma ponta e chegue na outra, em quantos traços quiser. Falha na linha vira abertura.</p>
   <svg id="pad" aria-label="Área de desenho"><g id="base" fill="none" stroke-width="4" stroke-linecap="round"></g><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
   <button class="full" data-act="eraseMore">Apagar também a parede vizinha</button>
+  <button class="full" data-act="resetZoom">Voltar o zoom ao normal</button>
   <div class="row"><button class="full" data-act="undoStroke">Desfazer traço</button><button class="full" data-act="cancelEdit">Cancelar</button></div><button class="pri full" data-act="finish">Concluir</button></div>`;
 }
 function paintBase() {
@@ -126,7 +127,7 @@ function paintBase() {
   }).join('');
 }
 async function finishEdit() {
-  const r = room(), res = C.redrawPart(r, editing.screen, editing.erased, strokes);
+  const r = room(), res = C.redrawPart(r, editing.screen, editing.erased, strokes, 22 / maxZoom);
   if (!res) return say('Não consegui fechar. Ligue as duas pontas do trecho e toque em Concluir.');
   before = JSON.parse(JSON.stringify(r)); floor().rooms[ri] = res.room;
   editing = null; strokes = []; sel = 0; await save(); render();
@@ -137,8 +138,8 @@ function viewSketch() {
   const r = room();
   let h = `<div class="card"><div class="row"><label>Cômodo<select data-sel="room">${options(floor().rooms.map((f, i) => [i, f.name]), ri)}</select></label><button data-act="addRoom">+ Cômodo</button></div><div class="row">${generalField()}</div></div>`;
   if (editingThis()) return h + viewEdit();
-  if (!drawn()) return h + `<div class="card"><h2>Desenhe o cômodo</h2><p>Contorne as paredes por dentro, em quantos traços quiser. Para porta ou janela, pare o traço e continue mais adiante, na mesma linha. Feche o contorno e toque em Concluir.</p><svg id="pad" aria-label="Área de desenho"><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
-  <div class="row"><button class="full" data-act="undoStroke">Desfazer traço</button><button class="full del" data-act="clearInk">Limpar</button></div><button class="pri full" data-act="finish">Concluir</button></div>`;
+  if (!drawn()) return h + `<div class="card"><h2>Desenhe o cômodo</h2><p>Contorne as paredes por dentro, em quantos traços quiser. Com dois dedos você aproxima, afasta e move. Para porta ou janela, pare o traço e continue mais adiante, na mesma linha. Feche o contorno e toque em Concluir.</p><svg id="pad" aria-label="Área de desenho"><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
+  <div class="row"><button class="full" data-act="undoStroke">Desfazer traço</button><button class="full del" data-act="clearInk">Limpar</button></div><button class="full" data-act="resetZoom">Voltar o zoom ao normal</button><button class="pri full" data-act="finish">Concluir</button></div>`;
   sel = Math.min(sel, r.walls.length - 1);
   return h + `<div class="card"><h2>Toque numa parede e digite a medida</h2><div id="sk">${sketchSVG()}</div></div>
   <div class="card"><div class="row">${r.walls.map((w, i) => field('Parede ' + L[i], `R.walls.${i}.len`, w.len)).slice(sel, sel + 1).join('')}${field('Espessura só da ' + L[sel], `R.walls.${sel}.thick`, r.walls[sel].thick).replace('placeholder="m"', 'placeholder="geral"')}<button data-act="nextWall">Próxima ›</button></div>
@@ -147,24 +148,57 @@ function viewSketch() {
   <button class="pri full" data-act="to3d">Ver em 3D</button>${floor().rooms.length > 1 ? '<button class="full" data-act="toJoin">Juntar com os outros cômodos</button>' : ''}<button class="full" data-act="toMeasure">Portas, janelas, diagonais e fotos</button><button class="full" data-act="editWall">Redesenhar só a parede ${L[sel]}</button>${before && before.id === r.id ? '<button class="full" data-act="undoEdit">Desfazer o último ajuste</button>' : ''}<button class="full del" data-act="redraw">Apagar o cômodo todo e desenhar de novo</button></div>`;
 }
 const paintInk = () => { const g = $('#ink'); if (g) g.innerHTML = strokes.map(s => `<polyline points="${s.map(p => p.join(',')).join(' ')}"/>`).join(''); };
+const resetView = () => { view = { x: 0, y: 0, k: 1 }; };
+function applyView() {
+  const el = $('#pad'); if (!el || !el.clientWidth) return;
+  el.setAttribute('viewBox', `${view.x} ${view.y} ${el.clientWidth / view.k} ${el.clientHeight / view.k}`);
+}
+// um dedo desenha; dois dedos aproximam, afastam e arrastam, sem riscar
 function bindPad() {
   const el = $('#pad'); if (!el) return;
-  if (strokesFor !== room().id) { strokes = []; strokesFor = room().id; }
-  let cur = null;
-  const at = e => { const b = el.getBoundingClientRect(); return [Math.round(e.clientX - b.left), Math.round(e.clientY - b.top)]; };
-  el.onpointerdown = e => { if (cur) return; el.setPointerCapture(e.pointerId); cur = [at(e)]; strokes.push(cur); paintInk(); };
-  el.onpointermove = e => { if (cur) { cur.push(at(e)); paintInk(); } };
-  el.onpointercancel = () => { if (cur) strokes.pop(); cur = null; paintInk(); };
-  el.onpointerup = () => {
-    // toque sem arrastar não conta como traço
-    if (cur && cur.every(p => Math.hypot(p[0] - cur[0][0], p[1] - cur[0][1]) < 10)) strokes.pop();
-    cur = null; paintInk();
+  const key = room().id + (editingThis() ? ':ajuste' : '');
+  if (strokesFor !== key) { strokes = []; strokesFor = key; maxZoom = 1; resetView(); }
+  const fingers = new Map();
+  let cur = null, pinch = null, pinching = false;
+  const local = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const world = p => [Math.round((view.x + p[0] / view.k) * 10) / 10, Math.round((view.y + p[1] / view.k) * 10) / 10];
+  const two = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
+  const drop = () => { if (cur) strokes.splice(strokes.indexOf(cur), 1); cur = null; };
+  el.onpointerdown = e => {
+    el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, local(e));
+    if (fingers.size === 1 && !pinching) { cur = [world(local(e))]; strokes.push(cur); }
+    else if (fingers.size === 2) { drop(); pinching = true; const t = two(); pinch = { d: t.d, k: view.k, anchor: world(t.m) }; }
+    paintInk();
   };
-  paintBase(); paintInk();
+  el.onpointermove = e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, local(e));
+    if (pinching) {
+      if (fingers.size < 2) return;
+      const t = two(), k = Math.min(4, Math.max(0.5, pinch.k * t.d / pinch.d));
+      view = { k, x: pinch.anchor[0] - t.m[0] / k, y: pinch.anchor[1] - t.m[1] / k }; return applyView();
+    }
+    if (cur) { cur.push(world(local(e))); paintInk(); }
+  };
+  const lift = (e, cancel) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (cur) {
+      // toque sem arrastar não conta como traço
+      if (cancel || cur.every(p => Math.hypot(p[0] - cur[0][0], p[1] - cur[0][1]) * view.k < 10)) drop();
+      else maxZoom = Math.max(maxZoom, view.k);
+      cur = null;
+    }
+    if (!fingers.size) pinching = false;
+    paintInk();
+  };
+  el.onpointerup = e => lift(e, false);
+  el.onpointercancel = e => lift(e, true);
+  el.addEventListener('gesturestart', e => e.preventDefault());
+  paintBase(); paintInk(); applyView();
 }
 async function finishDrawing() {
   if (editingThis()) return finishEdit();
-  const flip = p => [p[0], -p[1]], line = C.join(strokes);
+  const flip = p => [p[0], -p[1]], line = C.join(strokes, 22 / maxZoom);
   const walls = C.straighten(line.map(flip));
   if (!walls) return say(strokes.length ? 'O contorno ainda não fecha. Complete o que falta e toque em Concluir.' : 'Desenhe o cômodo primeiro.');
   const r = room(), n = walls.length;
@@ -392,6 +426,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'cancelEdit') { editing = null; strokes = []; return render(); }
   if (a === 'undoEdit') { floor().rooms[ri] = before; before = null; sel = 0; await save(); return render(); }
+  if (a === 'resetZoom') { resetView(); return applyView(); }
   if (a === 'finish') return finishDrawing();
   if (a === 'undoStroke') { strokes.pop(); return paintInk(); }
   if (a === 'clearInk') { strokes = []; return paintInk(); }

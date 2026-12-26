@@ -41,7 +41,7 @@ function linsolve(A, b) {
 const turnOf = w => w.turn != null ? Number(w.turn) : w.reflex ? 90 : -90;
 
 // Vários traços, em qualquer ordem e sentido, viram um contorno só.
-function join(strokes) {
+function join(strokes, minGap = 22) {
   const rest = strokes.filter(s => s.length > 1).map(s => s.slice());
   if (!rest.length) return [];
   let chain = rest.shift(), cuts = [];
@@ -59,7 +59,7 @@ function join(strokes) {
   // falha na mesma linha dos dois lados = abertura; canto que não encostou não conta
   const near = (i, step, stop) => { let j = i; while (j + step >= 0 && j + step < chain.length && !stop(j + step) && len(sub(chain[j], chain[i])) < 30) j += step; return chain[j]; };
   const straight = (a0, a, b, b1) => {
-    const g = sub(b, a); if (len(g) < 22) return false;
+    const g = sub(b, a); if (len(g) < minGap) return false;
     const u = unit(g), ok = v => len(v) < 1 || (v[0] * u[0] + v[1] * u[1]) / len(v) > 0.85;
     return ok(sub(a, a0)) && ok(sub(b1, b));
   };
@@ -161,11 +161,11 @@ function template(room, W, H) {
 const densify = (a, b) => { const n = Math.max(1, Math.ceil(len(sub(b, a)) / 4)); return Array.from({ length: n + 1 }, (_, i) => add(a, mul(sub(b, a), i / n))); };
 
 // Troca só o trecho apagado: o que não mudou mantém medidas, aberturas e fotos.
-function redrawPart(room, screen, erased, strokes) {
+function redrawPart(room, screen, erased, strokes, minGap) {
   if (!strokes.length) return null;
   const n = screen.length, flip = p => [p[0], -p[1]];
   const kept = room.walls.map((_, i) => i).filter(i => !erased.includes(i));
-  const line = join(kept.map(i => densify(screen[i], screen[(i + 1) % n])).concat(strokes));
+  const line = join(kept.map(i => densify(screen[i], screen[(i + 1) % n])).concat(strokes), minGap);
   const walls = straighten(line.map(flip)); if (!walls) return null;
   const m = walls.length, pairs = [];
   for (const i of kept) {
