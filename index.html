@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Levantamento de obra</title>
+<meta name="claude:search" content="App para levantamento de medidas em obra: paredes, diagonais, portas, janelas e fotos. Mostra a planta e um 3D simples e exporta DXF.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Levantamento"><meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Levantamento de obra</h1><div id="view">Carregando…</div></main>
+<div id="msg" role="status"></div>
+<dialog><img alt="foto"><div class="row"><button class="full" data-act="close">Fechar</button><button class="full del" data-act="delPhoto">Apagar foto</button></div></dialog>
+<nav><button data-tab="desenho">Desenhar</button><button data-tab="medir">Medir</button><button data-tab="planta">Planta</button><button data-tab="d3">3D</button><button data-tab="exportar">Exportar</button></nav>
+<script src="core.js"></script><script src="app.js"></script></body></html>

@@ -1,0 +1,25 @@
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1d2327;--mut:#667;--line:#d9d6cd;--acc:#1f6f5c;--bad:#b0432b;--warn:#8a6100}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(90px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+main{max-width:640px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:6px 0}h2{font-size:17px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+label{display:block;font-size:13px;color:var(--mut);flex:1;min-width:0}
+input,select{width:100%;font-size:17px;padding:11px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px;align-items:flex-end;margin:8px 0}
+button,.btn{font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;text-align:center}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.del{color:var(--bad);flex:none}
+.full{width:100%;margin-top:8px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}.chk input{width:22px;height:22px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs button{padding:0;width:64px;height:64px;overflow:hidden}.thumbs img{width:100%;height:100%;object-fit:cover}
+.cam{display:block;margin-top:6px}.cam input{position:absolute;opacity:0;width:1px;height:1px}
+ul{margin:6px 0;padding-left:18px}.miss{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--acc)}
+canvas{width:100%;height:320px;touch-action:none;background:#fafaf7;border-radius:8px;border:1px solid var(--line);display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px}
+nav button{flex:1;padding:12px 2px}nav button.on{background:var(--acc);color:#fff}
+dialog{max-width:94vw;border:0;border-radius:12px;padding:10px}dialog img{max-width:100%;max-height:70vh;display:block}
+#pad{width:100%;height:55vh;touch-action:none;background:#fafaf7;border:1px dashed var(--line);border-radius:8px;display:block}
+nav button{font-size:13px}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:10px;padding:12px;display:none}
