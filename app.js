@@ -111,11 +111,11 @@ function sketchSVG() {
 }
 const editingThis = () => editing && editing.id === room().id;
 function viewEdit() {
-  return `<div class="card"><h2>Redesenhe o trecho vermelho</h2><p>Saia de uma ponta e chegue na outra, em quantos traços quiser. Falha na linha vira abertura.</p>
+  return `<div class="card"><h2>Redesenhe o trecho vermelho</h2><p>Puxe linhas retas de uma ponta até a outra. Falha na linha vira abertura.</p>
   <svg id="pad" aria-label="Área de desenho"><g id="base" fill="none" stroke-width="4" stroke-linecap="round"></g><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
   <button class="full" data-act="eraseMore">Apagar também a parede vizinha</button>
   <button class="full" data-act="resetZoom">Voltar o zoom ao normal</button>
-  <div class="row"><button class="full" data-act="undoStroke">Desfazer traço</button><button class="full" data-act="cancelEdit">Cancelar</button></div><button class="pri full" data-act="finish">Concluir</button></div>`;
+  <div class="row"><button class="full" data-act="undoStroke">Desfazer linha</button><button class="full" data-act="cancelEdit">Cancelar</button></div><button class="pri full" data-act="finish">Concluir</button></div>`;
 }
 function paintBase() {
   const g = $('#base'), el = $('#pad'); if (!g || !editingThis()) return;
@@ -138,8 +138,8 @@ function viewSketch() {
   const r = room();
   let h = `<div class="card"><div class="row"><label>Cômodo<select data-sel="room">${options(floor().rooms.map((f, i) => [i, f.name]), ri)}</select></label><button data-act="addRoom">+ Cômodo</button></div><div class="row">${generalField()}</div></div>`;
   if (editingThis()) return h + viewEdit();
-  if (!drawn()) return h + `<div class="card"><h2>Desenhe o cômodo</h2><p>Contorne as paredes por dentro, em quantos traços quiser. Com dois dedos você aproxima, afasta e move. Para porta ou janela, pare o traço e continue mais adiante, na mesma linha. Feche o contorno e toque em Concluir.</p><svg id="pad" aria-label="Área de desenho"><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
-  <div class="row"><button class="full" data-act="undoStroke">Desfazer traço</button><button class="full del" data-act="clearInk">Limpar</button></div><button class="full" data-act="resetZoom">Voltar o zoom ao normal</button><button class="pri full" data-act="finish">Concluir</button></div>`;
+  if (!drawn()) return h + `<div class="card"><h2>Desenhe o cômodo</h2><p>Arraste o dedo do início ao fim de cada parede: sai uma linha reta, que gruda na ponta da anterior. Com dois dedos você aproxima, afasta e move. Para porta ou janela, deixe um espaço e continue na mesma linha. Feche o contorno e toque em Concluir.</p><svg id="pad" aria-label="Área de desenho"><g id="ink" fill="none" stroke="#1d2327" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></g></svg>
+  <div class="row"><button class="full" data-act="undoStroke">Desfazer linha</button><button class="full del" data-act="clearInk">Limpar</button></div><button class="full" data-act="resetZoom">Voltar o zoom ao normal</button><button class="pri full" data-act="finish">Concluir</button></div>`;
   sel = Math.min(sel, r.walls.length - 1);
   return h + `<div class="card"><h2>Toque numa parede e digite a medida</h2><div id="sk">${sketchSVG()}</div></div>
   <div class="card"><div class="row">${r.walls.map((w, i) => field('Parede ' + L[i], `R.walls.${i}.len`, w.len)).slice(sel, sel + 1).join('')}${field('Espessura só da ' + L[sel], `R.walls.${sel}.thick`, r.walls[sel].thick).replace('placeholder="m"', 'placeholder="geral"')}<button data-act="nextWall">Próxima ›</button></div>
@@ -147,13 +147,35 @@ function viewSketch() {
   ${r.openings.length ? '<h2>Aberturas: escolha o que é cada uma</h2>' + r.openings.map(openingCard).join('') : ''}
   <button class="pri full" data-act="to3d">Ver em 3D</button>${floor().rooms.length > 1 ? '<button class="full" data-act="toJoin">Juntar com os outros cômodos</button>' : ''}<button class="full" data-act="toMeasure">Portas, janelas, diagonais e fotos</button><button class="full" data-act="editWall">Redesenhar só a parede ${L[sel]}</button>${before && before.id === r.id ? '<button class="full" data-act="undoEdit">Desfazer o último ajuste</button>' : ''}<button class="full del" data-act="redraw">Apagar o cômodo todo e desenhar de novo</button></div>`;
 }
-const paintInk = () => { const g = $('#ink'); if (g) g.innerHTML = strokes.map(s => `<polyline points="${s.map(p => p.join(',')).join(' ')}"/>`).join(''); };
+const paintInk = () => {
+  const g = $('#ink'); if (!g) return;
+  g.innerHTML = strokes.map(s => `<polyline points="${s.map(p => p.join(',')).join(' ')}"/>` + s.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${5 / view.k}" fill="#1f6f5c" stroke="none"/>`).join('')).join('');
+};
+// ímã: pontas de linhas já feitas (e cantos do cômodo, no ajuste de parede)
+const targets = skip => strokes.filter(s => s !== skip).flat().concat(editingThis() && editing.screen ? editing.screen : []);
+const nearest = (p, list, max) => list.map(q => [Math.hypot(q[0] - p[0], q[1] - p[1]), q]).filter(x => x[0] <= max).sort((x, y) => x[0] - y[0])[0];
+const align = (v, list, max) => list.reduce((best, t) => Math.abs(t - v) <= max && (best === null || Math.abs(t - v) < Math.abs(best - v)) ? t : best, null) ?? v;
+function startPoint(p, skip) {
+  const t = targets(skip), hit = nearest(p, t, 18 / view.k);
+  return hit ? hit[1].slice() : [align(p[0], t.map(q => q[0]), 14 / view.k), align(p[1], t.map(q => q[1]), 14 / view.k)];
+}
+// a linha trava em horizontal ou vertical; só fica a 45 graus se for claramente inclinada
+function endPoint(a, p, skip) {
+  const t = targets(skip), deg = Math.atan2(p[1] - a[1], p[0] - a[0]) * 180 / Math.PI;
+  const axis = Math.round(deg / 90) * 90, ang = (Math.abs(deg - axis) <= 30 ? axis : Math.round(deg / 45) * 45) * Math.PI / 180;
+  const u = [Math.cos(ang), Math.sin(ang)], l = Math.max(0, (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]);
+  let q = [a[0] + u[0] * l, a[1] + u[1] * l];
+  if (Math.abs(u[1]) < 0.01) q = [align(q[0], t.map(x => x[0]), 14 / view.k), a[1]];
+  else if (Math.abs(u[0]) < 0.01) q = [a[0], align(q[1], t.map(x => x[1]), 14 / view.k)];
+  const hit = nearest(q, t, 18 / view.k);
+  return hit ? hit[1].slice() : q;
+}
 const resetView = () => { view = { x: 0, y: 0, k: 1 }; };
 function applyView() {
   const el = $('#pad'); if (!el || !el.clientWidth) return;
   el.setAttribute('viewBox', `${view.x} ${view.y} ${el.clientWidth / view.k} ${el.clientHeight / view.k}`);
 }
-// um dedo desenha; dois dedos aproximam, afastam e arrastam, sem riscar
+// um dedo puxa uma linha reta; dois dedos aproximam, afastam e arrastam, sem riscar
 function bindPad() {
   const el = $('#pad'); if (!el) return;
   const key = room().id + (editingThis() ? ':ajuste' : '');
@@ -166,7 +188,7 @@ function bindPad() {
   const drop = () => { if (cur) strokes.splice(strokes.indexOf(cur), 1); cur = null; };
   el.onpointerdown = e => {
     el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, local(e));
-    if (fingers.size === 1 && !pinching) { cur = [world(local(e))]; strokes.push(cur); }
+    if (fingers.size === 1 && !pinching) { const p = startPoint(world(local(e))); cur = [p, p.slice()]; strokes.push(cur); }
     else if (fingers.size === 2) { drop(); pinching = true; const t = two(); pinch = { d: t.d, k: view.k, anchor: world(t.m) }; }
     paintInk();
   };
@@ -178,13 +200,13 @@ function bindPad() {
       const t = two(), k = Math.min(4, Math.max(0.5, pinch.k * t.d / pinch.d));
       view = { k, x: pinch.anchor[0] - t.m[0] / k, y: pinch.anchor[1] - t.m[1] / k }; return applyView();
     }
-    if (cur) { cur.push(world(local(e))); paintInk(); }
+    if (cur) { cur[1] = endPoint(cur[0], world(local(e)), cur); paintInk(); }
   };
   const lift = (e, cancel) => {
     if (!fingers.delete(e.pointerId)) return;
     if (cur) {
-      // toque sem arrastar não conta como traço
-      if (cancel || cur.every(p => Math.hypot(p[0] - cur[0][0], p[1] - cur[0][1]) * view.k < 10)) drop();
+      // toque ou risco curto não vira linha
+      if (cancel || Math.hypot(cur[1][0] - cur[0][0], cur[1][1] - cur[0][1]) * view.k < 24) drop();
       else maxZoom = Math.max(maxZoom, view.k);
       cur = null;
     }

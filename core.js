@@ -42,7 +42,7 @@ const turnOf = w => w.turn != null ? Number(w.turn) : w.reflex ? 90 : -90;
 
 // Vários traços, em qualquer ordem e sentido, viram um contorno só.
 function join(strokes, minGap = 22) {
-  const rest = strokes.filter(s => s.length > 1).map(s => s.slice());
+  const rest = strokes.filter(s => s.length > 1).map(s => s.flatMap((p, i) => i ? densify(s[i - 1], p).slice(1) : [p]));
   if (!rest.length) return [];
   let chain = rest.shift(), cuts = [];
   while (rest.length) {
