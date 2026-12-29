@@ -299,7 +299,7 @@ function view3D() { return `<div class="card"><h2>3D</h2>${C.preview(P).provisio
 function viewExport() {
   return `<div class="card"><h2>Exportar</h2><button class="pri full" data-act="dxf">Exportar DXF</button><button class="full" data-act="photos">Exportar DXF + fotos (.zip)</button></div>
   <div class="card"><h2>Backup</h2><p>Os dados ficam só neste aparelho. Exporte um backup ao fim de cada visita.</p><button class="full" data-act="backup">Salvar backup (com fotos)</button>
-  <label class="btn cam">Restaurar backup<input type="file" accept=".json,.zip,application/json" id="restore"></label></div>
+  <label class="btn cam">Restaurar backup ou importar cômodo<input type="file" accept=".json,.zip,application/json" id="restore"></label></div>
   <div class="card"><button class="full del" data-act="reset">Começar obra nova</button></div>`;
 }
 
@@ -421,6 +421,19 @@ async function restore(file) {
   try {
     const j = JSON.parse(await file.text());
     if (j.app !== 'levantamento' || !j.project.floors.length) throw new Error();
+    if (j.add) {
+      const rooms = j.project.floors.flatMap(f => f.rooms).map(x => {
+        if (x.walls.length < 3 || !x.walls.every(w => Number(w.sk) > 0 && Number.isFinite(Number(w.turn)))) throw new Error();
+        const n = x.walls.length;
+        return { ...newRoom(1), name: String(x.name || 'Cômodo importado'),
+          walls: x.walls.map(w => ({ ...wall(), sk: Number(w.sk), turn: Number(w.turn), reflex: Number(w.turn) > 0 })),
+          diags: n < 4 ? [] : Array.from({ length: n - 3 }, (_, i) => ({ a: 0, b: i + 2, len: '' })).concat({ a: 1, b: n - 1, len: '' }),
+          openings: (x.openings || []).filter(o => o.wall >= 0 && o.wall < n && o.fa >= 0 && o.fb > o.fa && o.fb <= 1)
+            .map(o => ({ type: ['door', 'window', 'gap'].includes(o.type) ? o.type : '', wall: Number(o.wall), fa: Number(o.fa), fb: Number(o.fb), dist: '', width: '', height: '', sill: '' })) };
+      });
+      floor().rooms.push(...rooms); ri = floor().rooms.length - 1; sel = 0; await save(); tab = 'desenho'; render();
+      return say('Cômodo importado. Agora digite as medidas.');
+    }
     // o backup é um arquivo externo: aceita só ids e fotos no formato esperado
     for (const f of j.project.floors) for (const r of f.rooms) {
       r.photos = (r.photos || []).filter(p => /^\w+$/.test(p.id));
